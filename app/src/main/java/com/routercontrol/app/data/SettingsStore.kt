@@ -34,6 +34,7 @@ class SettingsStore(private val context: Context) {
         val RULES_JSON = stringPreferencesKey("rules_json")
         val SCHEDULES_JSON = stringPreferencesKey("schedules_json")
         val DEVICE_NAMES_JSON = stringPreferencesKey("device_names_json")
+        val THEME_MODE = stringPreferencesKey("theme_mode")
     }
 
     suspend fun loadSettings(): RouterSettings {
@@ -55,6 +56,14 @@ class SettingsStore(private val context: Context) {
             p[Keys.USE_HTTPS] = s.useHttps
             p[Keys.PARENTAL_SCRIPT] = s.parentalScript
         }
+    }
+
+    /** Theme mode: "light", "dark", or "system" (follow the phone). */
+    suspend fun loadThemeMode(): String =
+        context.dataStore.data.map { it[Keys.THEME_MODE] ?: "system" }.first()
+
+    suspend fun saveThemeMode(mode: String) {
+        context.dataStore.edit { p -> p[Keys.THEME_MODE] = mode }
     }
 
     suspend fun isPinSet(): Boolean = context.dataStore.data.map { it[Keys.PIN_SET] ?: false }.first()
