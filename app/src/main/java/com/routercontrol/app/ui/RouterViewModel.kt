@@ -28,7 +28,8 @@ data class UiState(
     val schedules: List<RuleSchedule> = emptyList(),
     val diagnostics: List<DiagnosticsEntry> = emptyList(),
     val settings: RouterSettings = RouterSettings(),
-    val pinSet: Boolean = false
+    val pinSet: Boolean = false,
+    val themeMode: String = "system"
 )
 
 class RouterViewModel(app: Application) : AndroidViewModel(app) {
@@ -45,9 +46,20 @@ class RouterViewModel(app: Application) : AndroidViewModel(app) {
             val rules = store.loadRules()
             val schedules = store.loadSchedules()
             val pinSet = store.isPinSet()
-            _state.update { it.copy(settings = settings, rules = rules, schedules = schedules, pinSet = pinSet) }
+            val themeMode = store.loadThemeMode()
+            _state.update {
+                it.copy(
+                    settings = settings, rules = rules, schedules = schedules,
+                    pinSet = pinSet, themeMode = themeMode
+                )
+            }
             ScheduleWorker.enqueuePeriodic(app)
         }
+    }
+
+    fun setThemeMode(mode: String) {
+        _state.update { it.copy(themeMode = mode) }
+        viewModelScope.launch { store.saveThemeMode(mode) }
     }
 
     fun setMessage(msg: String?) {
@@ -294,7 +306,10 @@ class RouterViewModel(app: Application) : AndroidViewModel(app) {
             // QoS probe (v1.11.1): read-only scan for a speed-control page.
             // Runs after fetchRules, when the session is fresh.
             val qosEntry = client.probeQos(settings)
-            val entries = fetched.entries + qosEntry
+            // Stage-2 discovery (v1.12.0): read-only probe for the WLAN
+            // config + DSL line-info scripts, same fresh session.
+            val wlanDslEntry = client.probeWlanDsl(settings)
+            val entries = fetched.entries + qosEntry + wlanDslEntry
             val tag = fetched.tag
             if (tag.isNotBlank()) {
                 store.saveSettings(settings.copy(parentalScript = tag))
