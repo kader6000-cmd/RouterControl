@@ -10,8 +10,18 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ContentCopy
+import androidx.compose.material.icons.rounded.ArrowForward
+import androidx.compose.material.icons.rounded.BugReport
+import androidx.compose.material.icons.rounded.DataUsage
+import androidx.compose.material.icons.rounded.DarkMode
+import androidx.compose.material.icons.rounded.Devices
+import androidx.compose.material.icons.rounded.LightMode
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Save
+import androidx.compose.material.icons.rounded.Schedule
+import androidx.compose.material.icons.rounded.Shield
+import androidx.compose.material.icons.rounded.Speed
+import androidx.compose.material.icons.rounded.Wifi
 import androidx.compose.material3.*
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.text.AnnotatedString
@@ -30,19 +40,21 @@ import com.routercontrol.app.data.RouterDevice
 import com.routercontrol.app.data.RuleSchedule
 import kotlinx.coroutines.launch
 
-// Neon dark theme (v1.11.0): deep navy background, neon cyan/blue accents,
-// light text — replaces the Facebook dark palette. Values come from the
-// RouterColors tokens in NeonTheme.kt; the Fb* names are kept so the
-// existing screens keep working unchanged.
-private val FbBlue = Color(0xFF00E5FF)
-private val FbCard = Color(0xFF131929)
-private val FbText = Color(0xFFF4F7FF)
-private val FbMuted = Color(0xFF8E9BB5)
-private val FbWarn = Color(0xFFFFAB00)
-private val FbRed = Color(0xFFFF1744)
-private val FbGreen = Color(0xFF00E676)
-private val FbBorder = Color(0xFF26314D)
-private val FbElevated = Color(0xFF1A2238)
+// v1.12.0: light + dark + follow-system. The Fb* names are kept from the
+// older themes so the screens below did not need rewriting; they now read
+// the active Palette (NeonTheme.kt) at composition time.
+private val FbBlue: Color @Composable get() = LocalPalette.current.primary
+private val FbCard: Color @Composable get() = LocalPalette.current.card
+private val FbText: Color @Composable get() = LocalPalette.current.text
+private val FbMuted: Color @Composable get() = LocalPalette.current.muted
+private val FbWarn: Color @Composable get() = LocalPalette.current.amber
+private val FbRed: Color @Composable get() = LocalPalette.current.red
+private val FbGreen: Color @Composable get() = LocalPalette.current.green
+private val FbBorder: Color @Composable get() = LocalPalette.current.border
+private val FbElevated: Color @Composable get() = LocalPalette.current.elevated
+private val FbOrange: Color @Composable get() = LocalPalette.current.orange
+private val FbDiagOk: Color @Composable get() = LocalPalette.current.diagOkBg
+private val FbDiagBad: Color @Composable get() = LocalPalette.current.diagBadBg
 
 private fun fmtMinutes(min: Int): String = "%02d:%02d".format(min / 60, min % 60)
 
@@ -62,13 +74,16 @@ object Screens {
         val state by vm.state.collectAsState()
         // Whole page scrolls (v1.10.0): header + rule list in one LazyColumn,
         // so nothing is cut off at the bottom on small screens.
-        LazyColumn(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        LazyColumn(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            item { PageHeader(title = "القواعد", subtitle = "حظر وسماح الأجهزة — التحكم الأبوي") }
             item {
                 RouterHeroCard(
                     routerModel = "ZTE H288A",
                     routerIp = state.settings.host,
                     blockedCount = state.rules.count { it.enabled },
                     totalCount = state.rules.size,
+                    connected = state.connected,
+                    deviceCount = state.devices.size,
                     onRefreshClick = { vm.refreshAll() }
                 )
             }
@@ -89,7 +104,7 @@ object Screens {
                 item { CircularProgressIndicator() }
             }
             items(state.rules, key = { it.name }) { rule ->
-                Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp), border = BorderStroke(1.dp, FbBorder), colors = CardDefaults.cardColors(containerColor = FbCard)) {
+                Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp), border = BorderStroke(1.dp, FbBorder), colors = CardDefaults.cardColors(containerColor = FbCard)) {
                     Column(Modifier.padding(10.dp)) {
                         Row(
                             Modifier.fillMaxWidth(),
@@ -103,7 +118,7 @@ object Screens {
                                         .clip(RoundedCornerShape(12.dp))
                                         .background(
                                             if (rule.enabled) FbRed.copy(alpha = 0.14f)
-                                            else Color(0xFF2979FF).copy(alpha = 0.14f)
+                                            else FbBlue.copy(alpha = 0.14f)
                                         ),
                                     contentAlignment = Alignment.Center
                                 ) {
@@ -154,8 +169,8 @@ object Screens {
         LazyColumn(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             item {
                 ScreenHeader(
-                    title = "مين أونلاين",
-                    subtitle = "ZTE H288A — ${state.settings.host}",
+                    title = "الأجهزة",
+                    subtitle = "مين أونلاين — ZTE H288A — ${state.settings.host}",
                     actionIcon = Icons.Rounded.Refresh,
                     onActionClick = { vm.refreshAll() }
                 )
@@ -174,7 +189,7 @@ object Screens {
             }
             items(state.devices, key = { it.mac }) { device ->
                     val linked = state.rules.firstOrNull { it.mac.equals(device.mac, ignoreCase = true) }
-                    Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp), border = BorderStroke(1.dp, FbBorder), colors = CardDefaults.cardColors(containerColor = FbCard)) {
+                    Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp), border = BorderStroke(1.dp, FbBorder), colors = CardDefaults.cardColors(containerColor = FbCard)) {
                         Column(Modifier.padding(10.dp)) {
                             Row(
                                 Modifier.fillMaxWidth(),
@@ -188,7 +203,7 @@ object Screens {
                                             .clip(RoundedCornerShape(12.dp))
                                             .background(
                                                 if (linked?.enabled == true) FbRed.copy(alpha = 0.14f)
-                                                else Color(0xFF2979FF).copy(alpha = 0.14f)
+                                                else FbBlue.copy(alpha = 0.14f)
                                             ),
                                         contentAlignment = Alignment.Center
                                     ) {
@@ -216,7 +231,7 @@ object Screens {
                                             else -> "مفتوح"
                                         }
                                         val stateColor = when {
-                                            linked.enabled && linked.pendingSync -> Color(0xFFFF9500)
+                                            linked.enabled && linked.pendingSync -> FbOrange
                                             linked.enabled -> FbRed
                                             else -> FbGreen
                                         }
@@ -281,7 +296,7 @@ object Screens {
 
     @OptIn(ExperimentalLayoutApi::class)
     @Composable
-    fun SchedulePage(vm: RouterViewModel) {
+    fun SchedulePage(vm: RouterViewModel, onBack: (() -> Unit)? = null) {
         val state by vm.state.collectAsState()
         var selectedRule by remember { mutableStateOf(state.rules.firstOrNull()?.name ?: "") }
         var startText by remember { mutableStateOf("23:00") }
@@ -291,7 +306,7 @@ object Screens {
         // Whole form scrolls (v1.10.0): form + saved list in one LazyColumn,
         // so the save button is never cut off at the bottom.
         LazyColumn(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            item { Text("جدولة الحظر التلقائي", color = FbText, fontSize = 16.sp) }
+            item { PageHeader(title = "جدولة الحظر", subtitle = "قفل تلقائي بالوقت", onBack = onBack) }
             item {
                 Text(
                     "مثال: اقفل جهاز أحمد كل يوم من 11 بالليل لـ 7 الصبح. الجدولة بتتنفذ من التطبيق كل ربع ساعة وانت على واي فاي البيت.",
@@ -368,7 +383,7 @@ object Screens {
             }
             item { Text("الجداول المحفوظة:", color = FbText, fontSize = 15.sp) }
             items(state.schedules, key = { it.ruleName }) { s ->
-                Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp), border = BorderStroke(1.dp, FbBorder), colors = CardDefaults.cardColors(containerColor = FbCard)) {
+                Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp), border = BorderStroke(1.dp, FbBorder), colors = CardDefaults.cardColors(containerColor = FbCard)) {
                     Row(
                         Modifier.fillMaxWidth().padding(10.dp),
                         horizontalArrangement = Arrangement.SpaceBetween,
@@ -389,7 +404,7 @@ object Screens {
     }
 
     @Composable
-    fun SettingsPage(vm: RouterViewModel) {
+    fun SettingsPage(vm: RouterViewModel, onOpenDiagnostics: () -> Unit = {}) {
         val state by vm.state.collectAsState()
         var host by remember { mutableStateOf(state.settings.host) }
         var username by remember { mutableStateOf(state.settings.username) }
@@ -400,7 +415,31 @@ object Screens {
         val pinScope = rememberCoroutineScope()
         // Whole page scrolls (v1.10.0): the PIN section at the bottom was cut off.
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-            Text("إعدادات الروتر", color = FbText, fontSize = 16.sp)
+            PageHeader(title = "الإعدادات", subtitle = "الروتر والمظهر والرقم السري")
+            Spacer(Modifier.height(12.dp))
+            SectionTitle("المظهر")
+            Spacer(Modifier.height(8.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FilterChip(
+                    selected = state.themeMode == "light",
+                    onClick = { vm.setThemeMode("light") },
+                    label = { Text("فاتح") },
+                    leadingIcon = { Icon(Icons.Rounded.LightMode, contentDescription = null, modifier = Modifier.size(18.dp)) }
+                )
+                FilterChip(
+                    selected = state.themeMode == "dark",
+                    onClick = { vm.setThemeMode("dark") },
+                    label = { Text("ليلي") },
+                    leadingIcon = { Icon(Icons.Rounded.DarkMode, contentDescription = null, modifier = Modifier.size(18.dp)) }
+                )
+                FilterChip(
+                    selected = state.themeMode == "system",
+                    onClick = { vm.setThemeMode("system") },
+                    label = { Text("حسب النظام") }
+                )
+            }
+            Spacer(Modifier.height(16.dp))
+            SectionTitle("إعدادات الروتر")
             Spacer(Modifier.height(8.dp))
             ModernTextField(
                 value = host, onValueChange = { host = it },
@@ -476,11 +515,43 @@ object Screens {
                 "التطبيق بيشتغل على واي فاي البيت بس، والباسورد محفوظ على موبايلك بس ومبيتبعتش لأي حد.",
                 color = FbMuted, fontSize = 13.sp
             )
+            Spacer(Modifier.height(16.dp))
+            AppCard {
+                MenuRow(
+                    icon = Icons.Rounded.BugReport,
+                    color = FbRed,
+                    title = "التشخيص",
+                    subtitle = "فحص الاتصال بالروتر ونسخ التقرير",
+                    onClick = onOpenDiagnostics
+                )
+            }
+            Spacer(Modifier.height(16.dp))
+            SectionTitle("حول التطبيق")
+            Spacer(Modifier.height(8.dp))
+            AppCard {
+                Column(Modifier.padding(16.dp)) {
+                    Text("التحكم في الروتر", color = FbText, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                    Spacer(Modifier.height(4.dp))
+                    Text("تطوير: Abdelkader Ahmed", color = FbBlue, fontSize = 15.sp)
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        "الإصدار: ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})",
+                        color = FbMuted, fontSize = 13.sp
+                    )
+                    Text("الروتر: ZTE ZXHN H288A — ${state.settings.host}", color = FbMuted, fontSize = 13.sp)
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        "التطبيق بيتحكم في التحكم الأبوي للروتر من موبايلك: حظر وسماح للأجهزة، وجدولة تلقائية، ومزامنة مع صفحة الروتر.",
+                        color = FbMuted, fontSize = 13.sp
+                    )
+                }
+            }
+            Spacer(Modifier.height(8.dp))
         }
     }
 
     @Composable
-    fun DiagnosticsPage(vm: RouterViewModel) {
+    fun DiagnosticsPage(vm: RouterViewModel, onBack: (() -> Unit)? = null) {
         val state by vm.state.collectAsState()
         val clipboard = LocalClipboardManager.current
         var copied by remember { mutableStateOf(false) }
@@ -509,7 +580,24 @@ object Screens {
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text("التشخيص", color = FbText, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        if (onBack != null) {
+                            IconButton(
+                                onClick = onBack,
+                                modifier = Modifier.size(42.dp).clip(androidx.compose.foundation.shape.CircleShape).background(FbCard)
+                            ) {
+                                Icon(
+                                    Icons.Rounded.ArrowForward,
+                                    contentDescription = "رجوع",
+                                    tint = FbText
+                                )
+                            }
+                        }
+                        Column {
+                            Text("التشخيص", color = FbText, fontSize = 24.sp, fontWeight = FontWeight.Bold)
+                            Text("فحص الاتصال بالروتر", color = FbMuted, fontSize = 12.sp)
+                        }
+                    }
                     OutlinedButton(onClick = {
                         clipboard.setText(AnnotatedString(diagnosticReport))
                         copied = true
@@ -541,10 +629,10 @@ object Screens {
             items(state.diagnostics, key = { it.label }) { d ->
                 Card(
                     Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(20.dp),
+                    shape = RoundedCornerShape(24.dp),
                     border = BorderStroke(1.dp, FbBorder),
                     colors = CardDefaults.cardColors(
-                        containerColor = if (d.ok) Color(0xFF1E3A29) else Color(0xFF3D2326)
+                        containerColor = if (d.ok) FbDiagOk else FbDiagBad
                     )
                 ) {
                     Column(Modifier.padding(10.dp)) {
@@ -556,50 +644,110 @@ object Screens {
         }
     }
 
-    /** Tools tab: the diagnostics screen lives here (v1.9.8). */
+    /**
+     * Home tab (v1.12.0): router card, quick tiles, sections list — the
+     * reference app's home layout, wired to our real tabs/tools.
+     * onNavigate(tab, toolRoute): tab 1 rules, 2 devices, 3 tools, 4 settings.
+     */
     @Composable
-    fun ToolsPage(vm: RouterViewModel) {
-        Column(Modifier.fillMaxSize()) {
-            Text(
-                "أدوات مساعدة — التشخيص بيفحص الاتصال بالروتر وصفحة التحكم الأبوي، ولو حصلت مشكلة في الحظر انسخ التقرير من هنا.",
-                color = FbMuted, fontSize = 12.sp
-            )
-            Spacer(Modifier.height(8.dp))
-            DiagnosticsPage(vm)
+    fun HomePage(
+        vm: RouterViewModel,
+        dark: Boolean,
+        onToggleTheme: () -> Unit,
+        onNavigate: (Int, ToolRoute?) -> Unit
+    ) {
+        val state by vm.state.collectAsState()
+        val pal = LocalPalette.current
+        LazyColumn(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            item {
+                PageHeader(
+                    title = "البيت",
+                    subtitle = "التحكم في الروتر",
+                    actionIcon = if (dark) Icons.Rounded.LightMode else Icons.Rounded.DarkMode,
+                    onActionClick = onToggleTheme
+                )
+            }
+            item {
+                RouterHeroCard(
+                    routerModel = "ZTE H288A",
+                    routerIp = state.settings.host,
+                    blockedCount = state.rules.count { it.enabled },
+                    totalCount = state.rules.size,
+                    connected = state.connected,
+                    deviceCount = state.devices.size,
+                    onRefreshClick = { vm.refreshAll() }
+                )
+            }
+            item { SleepModeBanner(onClick = { vm.blockAll() }) }
+            item {
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    QuickTile(Modifier.weight(1f), Icons.Rounded.Shield, pal.red, "القواعد") { onNavigate(1, null) }
+                    QuickTile(Modifier.weight(1f), Icons.Rounded.Devices, pal.purple, "الأجهزة") { onNavigate(2, null) }
+                    QuickTile(Modifier.weight(1f), Icons.Rounded.Speed, pal.green, "السرعة") { onNavigate(3, ToolRoute.Speed) }
+                    QuickTile(Modifier.weight(1f), Icons.Rounded.DataUsage, pal.orange, "الاستهلاك") { onNavigate(3, ToolRoute.DataUsage) }
+                }
+            }
+            item { SectionTitle("الشبكة") }
+            item {
+                AppCard {
+                    Column(Modifier.padding(vertical = 4.dp)) {
+                        MenuRow(Icons.Rounded.Devices, pal.purple, "الأجهزة المتصلة", "${state.devices.size} جهاز على الشبكة") { onNavigate(2, null) }
+                        HorizontalDivider(color = pal.border, modifier = Modifier.padding(horizontal = 16.dp))
+                        MenuRow(Icons.Rounded.Wifi, pal.blue, "إشارة الواي فاي", "قوة إشارة الشبكة") { onNavigate(3, ToolRoute.WifiSignal) }
+                        HorizontalDivider(color = pal.border, modifier = Modifier.padding(horizontal = 16.dp))
+                        MenuRow(Icons.Rounded.DataUsage, pal.orange, "استهلاك البيانات", "ما استهلكه هاتفك اليوم والأسبوع والشهر") { onNavigate(3, ToolRoute.DataUsage) }
+                    }
+                }
+            }
+            item { SectionTitle("الحماية والتحكم") }
+            item {
+                AppCard {
+                    Column(Modifier.padding(vertical = 4.dp)) {
+                        MenuRow(Icons.Rounded.Shield, pal.red, "قواعد الحظر", "حظر وسماح كل جهاز") { onNavigate(1, null) }
+                        HorizontalDivider(color = pal.border, modifier = Modifier.padding(horizontal = 16.dp))
+                        MenuRow(Icons.Rounded.Schedule, pal.purple, "جدولة الحظر", "قفل تلقائي بالوقت") { onNavigate(3, ToolRoute.Schedule) }
+                        HorizontalDivider(color = pal.border, modifier = Modifier.padding(horizontal = 16.dp))
+                        MenuRow(Icons.Rounded.BugReport, pal.red, "التشخيص", "فحص الاتصال بالروتر") { onNavigate(3, ToolRoute.Diagnostics) }
+                    }
+                }
+            }
+            item { Spacer(Modifier.height(4.dp)) }
         }
     }
 
-    /** About tab (v1.9.8): developer + version, with the schedule section inside. */
     @Composable
-    fun AboutPage(vm: RouterViewModel) {
-        Column(Modifier.fillMaxSize()) {
-            Text("حول التطبيق", color = FbText, fontSize = 16.sp)
-            Spacer(Modifier.height(8.dp))
-            Card(
-                Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(20.dp),
-                border = BorderStroke(1.dp, FbBorder),
-                colors = CardDefaults.cardColors(containerColor = FbCard)
+    private fun QuickTile(
+        modifier: Modifier,
+        icon: androidx.compose.ui.graphics.vector.ImageVector,
+        color: Color,
+        label: String,
+        onClick: () -> Unit
+    ) {
+        val pal = LocalPalette.current
+        AppCard(modifier = modifier, onClick = onClick) {
+            Column(
+                Modifier.fillMaxWidth().padding(vertical = 14.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Column(Modifier.padding(12.dp)) {
-                    Text("التحكم في الروتر", color = FbText, fontSize = 16.sp)
-                    Spacer(Modifier.height(4.dp))
-                    Text("تطوير: Abdelkader Ahmed", color = FbBlue, fontSize = 15.sp)
-                    Spacer(Modifier.height(4.dp))
-                    Text(
-                        "الإصدار: ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})",
-                        color = FbMuted, fontSize = 13.sp
-                    )
-                    Text("الروتر: ZTE ZXHN H288A — 192.168.1.1", color = FbMuted, fontSize = 13.sp)
-                    Spacer(Modifier.height(4.dp))
-                    Text(
-                        "التطبيق بيتحكم في التحكم الأبوي للروتر من موبايلك: حظر وسماح للأجهزة، وجدولة تلقائية، ومزامنة مع صفحة الروتر.",
-                        color = FbMuted, fontSize = 13.sp
-                    )
-                }
+                IconTile(icon, color, size = 48)
+                Text(label, color = pal.text, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
             }
-            Spacer(Modifier.height(16.dp))
-            SchedulePage(vm)
+        }
+    }
+
+    /** Tools tab (v1.12.0): grid + sub-pages; schedule and diagnostics live here too. */
+    @Composable
+    fun ToolsPage(vm: RouterViewModel, route: ToolRoute, onRouteChange: (ToolRoute) -> Unit) {
+        when (route) {
+            ToolRoute.Grid -> ToolsScreens.Grid(onOpen = onRouteChange)
+            ToolRoute.Speed -> ToolsScreens.SpeedPage(onBack = { onRouteChange(ToolRoute.Grid) })
+            ToolRoute.Ping -> ToolsScreens.PingPage(onBack = { onRouteChange(ToolRoute.Grid) })
+            ToolRoute.Dns -> ToolsScreens.DnsPage(onBack = { onRouteChange(ToolRoute.Grid) })
+            ToolRoute.WifiSignal -> ToolsScreens.WifiPage(onBack = { onRouteChange(ToolRoute.Grid) })
+            ToolRoute.DataUsage -> ToolsScreens.DataUsagePage(onBack = { onRouteChange(ToolRoute.Grid) })
+            ToolRoute.Schedule -> SchedulePage(vm, onBack = { onRouteChange(ToolRoute.Grid) })
+            ToolRoute.Diagnostics -> DiagnosticsPage(vm, onBack = { onRouteChange(ToolRoute.Grid) })
         }
     }
 }
