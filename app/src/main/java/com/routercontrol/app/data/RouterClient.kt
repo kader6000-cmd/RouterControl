@@ -430,6 +430,61 @@ class RouterClient {
     }
 
     /**
+     * Stage-2 discovery probe (v1.12.0): READ ONLY. Looks for the WLAN
+     * config script (SSID/password/hidden — for the Wi-Fi page + QR share)
+     * and the DSL line-info script (sync speed/SNR — for معلومات الخط).
+     * Same pattern as probeQos: candidate menuData GETs on the session the
+     * caller just established, verdict per candidate, short snippet on
+     * SUCC so the fields are visible. No POSTs, no extra login.
+     */
+    suspend fun probeWlanDsl(settings: RouterSettings): DiagnosticsEntry {
+        val lines = mutableListOf<String>()
+        var found = false
+        val shell = rootPageHtml
+        if (shell.isNotBlank()) {
+            val tags = extractLuaTags(shell).filter {
+                val lower = it.lowercase(Locale.US)
+                lower.contains("wlan") || lower.contains("dsl") ||
+                    lower.contains("wan") || lower.contains("line")
+            }
+            if (tags.isNotEmpty()) {
+                lines.add("عناوين واي فاي/خط لقيناها في صفحة الروتر: ${tags.joinToString(", ")}")
+            }
+        }
+        val candidates = listOf(
+            "wlan_status_lua.lua",
+            "wlan_cfg_lua.lua",
+            "internet_wlan_lua.lua",
+            "dsl_status_lua.lua",
+            "internet_dsl_lua.lua",
+            "wan_status_lua.lua",
+            "dsl_lua.lua"
+        )
+        for (tag in candidates) {
+            val (code, body) = rawGet(settings, "?_type=menuData&_tag=$tag&_=${System.currentTimeMillis()}")
+            val verdict = when {
+                code == 0 -> "مفيش رد ($body)"
+                body.contains("<IF_ERRORSTR>SUCC</IF_ERRORSTR>") -> {
+                    found = true
+                    val snippet = body.replace("\r", " ").replace("\n", " ")
+                        .replace(Regex(" +"), " ").take(600)
+                    "SUCC — العنوان ده شغال\nمقتطف $tag: $snippet"
+                }
+                body.contains("SessionTimeout") -> "SessionTimeout (ممكن العنوان غلط أو الجلسة منتهية)"
+                code == 404 || body.contains("404 Not Found") -> "404 — مفيش عنوان بالاسم ده"
+                else -> "HTTP $code — رد غير معروف"
+            }
+            lines.add("$tag: $verdict")
+        }
+        if (found) {
+            lines.add("الخلاصة: لقينا عنوان شغال — الخطوة الجاية نقرا حقوله ونبني صفحة الواي فاي/معلومات الخط.")
+        } else {
+            lines.add("الخلاصة: لسه مفيش عنوان مؤكد للواي فاي/الخط. الـ SessionTimeout لوحده مش دليل غياب — العنوان الغلط بيرد كده برضه.")
+        }
+        return DiagnosticsEntry("فحص الواي فاي ومعلومات الخط (WLAN/DSL)", lines.joinToString("\n"), found)
+    }
+
+    /**
      * Try one device data script in every request shape that could matter,
      * in order, and return the first body that is NOT a SessionTimeout
      * (or the last body tried). Shapes: (a) GET, millis guid, no token —
