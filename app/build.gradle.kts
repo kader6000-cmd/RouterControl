@@ -11,8 +11,8 @@ android {
         applicationId = "com.routercontrol.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 37
-        versionName = "1.11.2"
+        versionCode = 38
+        versionName = "1.12.0"
     }
     buildTypes {
         release {
